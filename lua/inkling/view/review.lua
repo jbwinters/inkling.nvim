@@ -232,7 +232,8 @@ function M.search(ctx, query, cb)
     if cancelled then return end
     for _, side in ipairs({ "before", "after" }) do
       local sha = side == "before" and ctx.scope.review.before or ctx.scope.review.after
-      local hits = git.run(ctx.root, { "grep", "-n", "-z", "-I", "-F", "--max-count=2", "-e", query, sha, "--" }, 32768)
+      local hits = git.run(ctx.root, { "grep", "-n", "-z", "-I", "-F", "--max-count=2",
+        "-e", query, sha, "--", ":(exclude,glob)**/.env*" }, 32768)
       for path, row in (hits or ""):gmatch("([^%z\n]+)%z(%d+)%z[^\n]*") do
         path, row = path:sub(#sha + 2), tonumber(row)
         add(ctx, side, path, math.max(1, row - 25), row + 40)

@@ -481,6 +481,10 @@ $0.01–0.02 with Sonnet 5.5 (less when cached) and about $0.001 with luna.
 
 ## What the model sees
 
+Inkling skips files whose names start with `.env` in any directory, including
+`.env`, `.env.local`, `.env.example`, and `.envrc`. This applies to suggestions,
+project context, recent edits, diagrams, and branch reviews.
+
 Each completion request includes:
 
 1. **The whole current file**, with the cursor marked. Files over 60k characters
@@ -571,6 +575,7 @@ next-edit highlight groups are `InklingEditOld`, `InklingEditNew` and
 nvim --headless -u NONE -l tests/run.lua anthropic        # request, display, accept (real API)
 nvim --headless -u NONE -l tests/context.lua              # outlines + import resolution fixtures
 nvim --headless -u NONE -l tests/edits.lua                # recent-edit tracking
+nvim --headless -u NONE -i NONE -l tests/env.lua          # .env* exclusions (fake provider)
 nvim --headless -u NONE -l tests/stream.lua               # streaming display (fake provider)
 nvim --headless -u NONE -l tests/nextedit.lua             # next-edit prediction (fake provider)
 nvim --headless -u NONE -l tests/view.lua                 # diagrams, focus, evidence, conversation (fake provider)

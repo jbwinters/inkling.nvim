@@ -3,6 +3,7 @@
 -- (downstream). Built in the background on BufEnter / save / InsertLeave and
 -- cached, so completion requests never wait on it.
 local config = require("inkling.config")
+local ignore = require("inkling.ignore")
 local outline = require("inkling.context.outline")
 local imports = require("inkling.context.imports")
 
@@ -38,6 +39,7 @@ local function modified_buffers()
 end
 
 local function read(path, open)
+  if ignore.file(path) then return nil end
   local b = open[path]
   if b then
     local lines = vim.api.nvim_buf_get_lines(b, 0, -1, false)
@@ -223,7 +225,7 @@ local function list_peers(path, dir, exclude, max, text, open)
     local e = name:match("%.([%w]+)$") or ""
     if type == "file" and (FAMILY[e] or e) == fam then
       local p = vim.fs.normalize(dir .. "/" .. name)
-      if p ~= path and not exclude[p] then
+      if p ~= path and not exclude[p] and not ignore.name(name) then
         local score = 0
         for t in pairs(name_tokens(p)) do
           if mine[t] then
@@ -297,7 +299,7 @@ local function find_downstream(path, text, ft, root, cb)
   for _, g in ipairs(globs) do
     vim.list_extend(args, { "-g", g })
   end
-  vim.list_extend(args, { "-e", pattern, "--", root })
+  vim.list_extend(args, { "-g", ignore.rg_glob, "-e", pattern, "--", root })
   vim.system(args, { text = true, timeout = 5000 }, function(res)
     local by_file = {}
     for line in (res.stdout or ""):gmatch("[^\n]+") do
@@ -330,7 +332,7 @@ local function instructions(path, budget)
     for _, name in ipairs(INSTRUCTION_FILES) do
       local p = dir .. "/" .. name
       local st = uv.fs_stat(p)
-      if st and st.type == "file" and st.size < 200 * 1024 then
+      if st and st.type == "file" and st.size < 200 * 1024 and not ignore.file(p) then
         local fd = io.open(p)
         local text = fd and vim.trim(fd:read("*a")) or ""
         if fd then
@@ -382,7 +384,7 @@ M.root = project_root
 function M.build(bufnr, cb)
   local opts = config.context_opts().project
   local name = vim.api.nvim_buf_get_name(bufnr)
-  if not opts.enabled or name == "" then
+  if not opts.enabled or name == "" or ignore.file(name) then
     return cb("", {})
   end
   local path = vim.fs.normalize(vim.fn.fnamemodify(name, ":p"))

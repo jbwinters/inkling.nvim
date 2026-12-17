@@ -45,13 +45,16 @@ vim.api.nvim_get_mode = function()
 end
 
 local exts = { py = true, go = true, ts = true, tsx = true, js = true, lua = true, sh = true, ex = true, rb = true, rs = true }
+local ignore = require("inkling.ignore")
 local files = {}
 for name, type in vim.fs.dir(dir, { depth = 8 }) do
   local ext = name:match("%.(%w+)$")
-  if type == "file" and exts[ext] and not name:match("node_modules") and not name:match("_test%.go$") then
+  if type == "file" and exts[ext] and not ignore.name(name)
+    and not name:match("node_modules") and not name:match("_test%.go$") then
     table.insert(files, dir .. "/" .. name)
   end
 end
+assert(#files > 0, "No eligible source files in INKLING_EVAL_DIR")
 table.sort(files)
 -- spread samples evenly across languages
 local by_ext = {}

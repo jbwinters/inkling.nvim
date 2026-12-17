@@ -1,4 +1,5 @@
 local config = require("inkling.config")
+local ignore = require("inkling.ignore")
 local providers = require("inkling.providers")
 local project = require("inkling.context.project")
 local edits = require("inkling.context.edits")
@@ -243,7 +244,7 @@ end
 ---------------------------------------------------------------------------
 
 local function eligible(bufnr)
-  if not config.options.enabled or vim.b[bufnr].inkling_disabled then
+  if not config.options.enabled or vim.b[bufnr].inkling_disabled or ignore.buffer(bufnr) then
     return false
   end
   if vim.bo[bufnr].buftype ~= "" or not vim.bo[bufnr].modifiable then
@@ -588,6 +589,9 @@ end
 -- Show exactly what would be sent for a completion at the cursor.
 local function show_context()
   local bufnr = vim.api.nvim_get_current_buf()
+  if ignore.buffer(bufnr) then
+    return vim.notify("inkling: skipping .env* files")
+  end
   local ctx = build_context()
   local p, name = config.provider()
   project.build(bufnr, function(text, summary)

@@ -173,6 +173,10 @@ total and |:Inkling-spend| the breakdown.
 ==============================================================================
 8. WHAT THE MODEL SEES                                       *inkling-context*
 
+Inkling skips files whose names start with .env in any directory, including
+.env, .env.local, .env.example and .envrc. This applies to suggestions,
+project context, recent edits, diagrams and branch reviews.
+
 Each completion request includes:
 
 1. The whole current file, with the cursor marked. Files over

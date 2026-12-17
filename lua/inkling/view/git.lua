@@ -1,9 +1,12 @@
 -- Read-only, bounded access to immutable Git objects. Never checks out a branch.
+local ignore = require("inkling.ignore")
 local M = {}
 local MAX_BYTES = 300 * 1024
 
 function M.run(root, args, limit)
-  local command = { "git", "--no-pager", "--literal-pathspecs", "-C", root }
+  local command = { "git", "--no-pager", "-C", root }
+  -- Only grep uses a fixed exclusion glob. User-supplied paths stay literal.
+  if args[1] ~= "grep" then table.insert(command, "--literal-pathspecs") end
   vim.list_extend(command, args)
   local chunks, bytes, overflow = {}, 0, false
   local ok, process = pcall(vim.system, command, { timeout = 3000, stdout = function(_, data)
@@ -23,6 +26,7 @@ end
 
 function M.path(path)
   if type(path) ~= "string" or path == "" or path:sub(1, 1) == "/" or path:find("[%z\r\n]") then return nil end
+  if ignore.name(path) then return nil end
   for part in path:gmatch("[^/]+") do if part == ".." or part == "." then return nil end end
   return path
 end
@@ -69,10 +73,13 @@ function M.start(cwd, base, head)
     local change = { status = kind, before = kind ~= "A" and path or nil, after = kind ~= "D" and path or nil }
     index = index + 2
     if kind == "R" or kind == "C" then change.after = fields[index]; index = index + 1 end
-    table.insert(changes, change)
+    -- A rename can carry the same contents across the exclusion boundary.
+    if not ignore.name(change.before) and not ignore.name(change.after) then
+      table.insert(changes, change)
+    end
     if #changes > 2000 then return nil, "Review exceeds 2,000 changed files; choose a smaller branch comparison" end
   end
-  if #changes == 0 then return nil, "No committed changes between the merge base and " .. (head or "HEAD") end
+  if #changes == 0 then return nil, "No reviewable changes between the merge base and " .. (head or "HEAD") end
   return { root = root, base_ref = base, head_ref = head or "HEAD", base_tip = base_sha,
     before = ancestor, after = head_sha, changes = changes }
 end

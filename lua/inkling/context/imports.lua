@@ -1,9 +1,14 @@
 -- Finds the project-local files the current file imports (upstream) and builds
 -- ripgrep patterns for finding the files that import it (downstream).
 -- Third-party / stdlib imports are ignored: only paths that exist on disk count.
+local ignore = require("inkling.ignore")
 local M = {}
 
 local uv = vim.uv or vim.loop
+
+local function open_file(path)
+  if not ignore.file(path) then return io.open(path) end
+end
 
 local function is_file(p)
   local st = p and uv.fs_stat(p)
@@ -38,7 +43,7 @@ end
 
 -- result: map path -> set of names used from it (may be empty)
 local function add(result, path, names)
-  if not path then
+  if not path or ignore.name(path) then
     return
   end
   result[path] = result[path] or {}
@@ -245,7 +250,7 @@ end
 
 function resolvers.go(text, _, root)
   local result = {}
-  local gomod = root and io.open(join(root, "go.mod"))
+  local gomod = root and open_file(join(root, "go.mod"))
   if not gomod then
     return result
   end
@@ -279,14 +284,14 @@ function resolvers.go(text, _, root)
       -- a Go import is a whole directory: keep the files that declare those names
       local files = {}
       for name, type in vim.fs.dir(d) do
-        if type == "file" and name:match("%.go$") and not name:match("_test%.go$") then
+        if type == "file" and name:match("%.go$") and not name:match("_test%.go$") and not ignore.name(name) then
           table.insert(files, name)
         end
       end
       table.sort(files)
       local matched = false
       for _, name in ipairs(files) do
-        local fd = io.open(join(d, name))
+        local fd = open_file(join(d, name))
         local src = fd and ("\n" .. fd:read("*a")) or ""
         if fd then
           fd:close()
@@ -433,7 +438,7 @@ function M.downstream_query(path, text, ft, root)
     local mod = text:match("defmodule%s+([%w%.]+)")
     return mod and ("\\b" .. rx_escape(mod) .. "\\b") or nil, globs
   elseif ft == "go" then
-    local gomod = io.open(join(root, "go.mod"))
+    local gomod = open_file(join(root, "go.mod"))
     if not gomod then
       return nil, globs
     end

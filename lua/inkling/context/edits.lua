@@ -5,6 +5,7 @@
 -- entry is the diff from base to its last checkpoint. Checkpoints happen on
 -- InsertLeave and normal-mode changes, never per keystroke, so the prompt
 -- section stays stable (and cacheable) while you type.
+local ignore = require("inkling.ignore")
 local M = {}
 
 local IDLE_RESET = 10 * 60 -- a file untouched this long starts a fresh base
@@ -28,7 +29,7 @@ end
 
 -- Remember a buffer's starting text (BufEnter / first sight).
 function M.track(bufnr)
-  if not snapshots[bufnr] and vim.api.nvim_buf_is_loaded(bufnr) then
+  if not snapshots[bufnr] and vim.api.nvim_buf_is_loaded(bufnr) and not ignore.buffer(bufnr) then
     snapshots[bufnr] = buf_text(bufnr)
   end
 end
@@ -37,7 +38,7 @@ end
 -- line range { first, last } (1-based, in the new text) if anything changed.
 function M.checkpoint(bufnr)
   local path = path_of(bufnr)
-  if not path or not vim.api.nvim_buf_is_loaded(bufnr) then
+  if not path or ignore.file(path) or not vim.api.nvim_buf_is_loaded(bufnr) then
     return nil
   end
   local text = buf_text(bufnr)

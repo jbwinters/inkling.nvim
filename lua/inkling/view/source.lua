@@ -1,6 +1,7 @@
 -- Bounded source snapshots and evidence. All paths are project-relative and
 -- resolved before reading, including symlinks. Unsaved buffers take precedence.
 local config = require("inkling.config")
+local ignore = require("inkling.ignore")
 local project = require("inkling.context.project")
 local outline = require("inkling.context.outline")
 local imports = require("inkling.context.imports")
@@ -19,7 +20,7 @@ function M.path(root, relative)
   end
   local base = uv.fs_realpath(root) or vim.fs.normalize(root)
   local path = vim.fs.normalize(relative:sub(1, 1) == "/" and relative or (base .. "/" .. relative))
-  if not inside(base, path) then
+  if not inside(base, path) or ignore.name(path) then
     return nil
   end
   -- Existing files use realpath. New unsaved files must have a real parent.
@@ -28,14 +29,15 @@ function M.path(root, relative)
     local parent = uv.fs_realpath(vim.fs.dirname(path))
     real = parent and (parent .. "/" .. vim.fs.basename(path))
   end
-  return real and inside(base, real) and real or nil
+  return real and inside(base, real) and not ignore.name(real) and real or nil
 end
 
 function M.read(path)
+  if ignore.file(path) then return nil end
   for _, b in ipairs(vim.api.nvim_list_bufs()) do
     if vim.api.nvim_buf_is_loaded(b) and vim.bo[b].buftype == "" then
       local name = vim.api.nvim_buf_get_name(b)
-      if name ~= "" and (uv.fs_realpath(name) or vim.fs.normalize(name)) == path then
+      if name ~= "" and not ignore.name(name) and (uv.fs_realpath(name) or vim.fs.normalize(name)) == path then
         local lines = vim.api.nvim_buf_get_lines(b, 0, -1, false)
         local text = table.concat(lines, "\n")
         if #text <= MAX_BYTES then
@@ -61,7 +63,7 @@ end
 function M.eligible(buf)
   return vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_is_loaded(buf)
     and vim.bo[buf].buftype == "" and vim.api.nvim_buf_get_name(buf) ~= ""
-    and not vim.b[buf].inkling_disabled
+    and not vim.b[buf].inkling_disabled and not ignore.buffer(buf)
     and not vim.tbl_contains(config.options.disabled_filetypes, vim.bo[buf].filetype)
 end
 
@@ -375,7 +377,7 @@ function M.search(ctx, query, cb)
   for _, dir in ipairs({ ".git", "node_modules", "vendor", "dist", "build", ".venv", "target" }) do
     vim.list_extend(args, { "-g", "!" .. dir .. "/**" })
   end
-  vim.list_extend(args, { "--", query, "." })
+  vim.list_extend(args, { "-g", ignore.rg_glob, "--", query, "." })
   local chunks, bytes, process = {}, 0, nil
   process = vim.system(args, { cwd = ctx.root, text = true, timeout = 2000, stdout = function(_, data)
     if data and bytes < 32768 then

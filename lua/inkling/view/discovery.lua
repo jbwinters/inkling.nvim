@@ -1,4 +1,5 @@
 -- Bounded, ignore-aware file discovery for folder and project perspectives.
+local ignore = require("inkling.ignore")
 local M = {}
 local extensions = {}
 for ext in ("lua py pyi js jsx ts tsx mjs cjs vue svelte go rs rb ex exs c h cc cpp hpp java kt kts cs swift php scala sh sql proto graphql gql yaml yml toml json md rst"):gmatch("%S+") do
@@ -50,7 +51,7 @@ function M.files(scope)
   if vim.fn.executable("rg") == 0 then return nil, "Folder and project views need ripgrep (rg)" end
   local stat = (vim.uv or vim.loop).fs_stat(scope.directory)
   if not stat or stat.type ~= "directory" then return nil, "The containing folder is no longer available" end
-  local args = { "rg", "--files", "--null", "--no-messages" }
+  local args = { "rg", "--files", "--null", "--no-messages", "-g", ignore.rg_glob }
   for _, dir in ipairs(ignored) do vim.list_extend(args, { "-g", "!**/" .. dir .. "/**" }) end
   vim.list_extend(args, { "-g", "!*-lock.json", "-g", "!*.min.js", "-g", "!*.lock", "--", "." })
   local chunks, bytes, capped, process = {}, 0, false, nil

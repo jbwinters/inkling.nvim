@@ -5,6 +5,7 @@
 -- the replacement shown below them. Tab jumps there, Tab again applies it,
 -- Esc dismisses. The keys are mapped only while a prediction is showing.
 local config = require("inkling.config")
+local ignore = require("inkling.ignore")
 local providers = require("inkling.providers")
 local edits = require("inkling.context.edits")
 local project = require("inkling.context.project")
@@ -217,7 +218,7 @@ function M.request(bufnr)
   if not vim.api.nvim_buf_is_valid(bufnr) or vim.api.nvim_get_current_buf() ~= bufnr then
     return
   end
-  if vim.api.nvim_get_mode().mode ~= "n" then
+  if vim.api.nvim_get_mode().mode ~= "n" or ignore.buffer(bufnr) then
     return
   end
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
